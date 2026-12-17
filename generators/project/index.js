@@ -76,19 +76,34 @@ export default class extends Generator {
 
 	async end() {
 		if (this.config.get("initRepo")) {
-			this.spawnSync("git", ["init", "--quiet", "-b", "main"], {
-				cwd: this.destinationPath()
-			})
-			this.spawnSync("git", ["add", "."], {
-				cwd: this.destinationPath()
-			})
-			this.spawnSync(
-				"git",
-				["commit", "--quiet", "--allow-empty", "-m", "Initialize repository with easy-ui5"],
-				{
+			// a failing git command (e.g. git not installed or no git user identity configured)
+			// must not fail the generator: the project itself has already been created successfully
+			try {
+				this.spawnSync("git", ["init", "--quiet", "-b", "main"], {
 					cwd: this.destinationPath()
-				}
-			)
+				})
+				this.spawnSync("git", ["add", "."], {
+					cwd: this.destinationPath()
+				})
+			} catch (e) {
+				this.log(chalk.yellow(`⚠  The git repository could not be initialized (${e.shortMessage || e.message}). The project has been created nevertheless.`))
+				return
+			}
+			try {
+				this.spawnSync(
+					"git",
+					["commit", "--quiet", "--allow-empty", "-m", "Initialize repository with easy-ui5"],
+					{
+						cwd: this.destinationPath()
+					}
+				)
+			} catch (e) {
+				this.log(chalk.yellow(
+					`⚠  The git repository has been initialized, but the initial commit could not be created (${e.shortMessage || e.message}).\n` +
+					"   This usually means that no git user identity is configured. The project has been created nevertheless.\n" +
+					'   To create the commit, run: git config --global user.name "Your Name" && git config --global user.email "you@example.com" && git commit -m "Initial commit"'
+				))
+			}
 		}
 	}
 
